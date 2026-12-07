@@ -16,14 +16,15 @@ export default function ClearConfirmModal({ isOpen, onClose, onConfirm, gameCoun
 
   if (!isOpen) return null;
 
-  const handleConfirm = async () => {
-    try {
-      setIsDeleting(true);
-      await onConfirm();
-      onClose();
-    } finally {
-      setIsDeleting(false);
-    }
+  const handleConfirm = () => {
+    setIsDeleting(true);
+    onConfirm()
+      .then(() => {
+        onClose();
+      })
+      .finally(() => {
+        setIsDeleting(false);
+      });
   };
 
   return (

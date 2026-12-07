@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 const STATUS_DISPLAY = {
   PLAYING: 'Playing',
@@ -28,7 +29,10 @@ export default function GameCard({ game, onDelete }) {
       className="overflow-hidden rounded-[6px] border border-[#d3d3d3] bg-white transition-shadow hover:shadow-sm flex flex-col justify-between"
     >
       {/* Cover Image Area */}
-      <div className="relative flex h-[156px] w-full items-center justify-center overflow-hidden bg-[#e8e8e8]">
+      <Link
+        to={`/games/${game.id}`}
+        className="relative flex h-[156px] w-full items-center justify-center overflow-hidden bg-[#e8e8e8]"
+      >
         {game.headerImageUrl ? (
           <img
             src={game.headerImageUrl}
@@ -64,7 +68,7 @@ export default function GameCard({ game, onDelete }) {
         <span className="absolute right-3 top-3 rounded-[3px] bg-black/60 px-1.5 py-0.5 text-[10px] font-mono text-white backdrop-blur-xs">
           {game.steamAppId ? `Steam #${game.steamAppId}` : `#${game.id}`}
         </span>
-      </div>
+      </Link>
 
       {/* Card Body */}
       <div className="flex flex-1 flex-col justify-between gap-4 p-4">
@@ -73,7 +77,13 @@ export default function GameCard({ game, onDelete }) {
           className="text-[17px] font-semibold leading-snug text-[#242424] line-clamp-2"
           title={game.title}
         >
-          {game.title}
+          <Link
+            to={`/games/${game.id}`}
+            data-cy="game-detail-link"
+            className="hover:underline"
+          >
+            {game.title}
+          </Link>
         </h2>
 
         {/* Card Footer / Metadata */}
