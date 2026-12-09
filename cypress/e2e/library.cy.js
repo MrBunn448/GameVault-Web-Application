@@ -1,7 +1,7 @@
 describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selectors)', () => {
   beforeEach(() => {
-    // Intercept initial library fetch (matches both /api/libraries and /api/library)
-    cy.intercept('GET', '**/api/librar*', {
+    // Intercept initial library fetch
+    cy.intercept('GET', '**/api/libraries', {
       statusCode: 200,
       body: [
         {
@@ -51,7 +51,7 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
   });
 
   it('displays empty state when library has no games', () => {
-    cy.intercept('GET', '**/api/librar*', {
+    cy.intercept('GET', '**/api/libraries', {
       statusCode: 200,
       body: [],
     }).as('getEmptyLibrary');
@@ -65,7 +65,7 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
   });
 
   it('US-09: opens modal and manually adds a game to the library using data-cy selectors', () => {
-    cy.intercept('POST', '**/api/librar*', {
+    cy.intercept('POST', '**/api/libraries', {
       statusCode: 201,
       body: {
         id: 99,
@@ -120,7 +120,7 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
   });
 
   it('US-11: deletes a game from library with confirmation', () => {
-    cy.intercept('DELETE', '**/api/librar*/1', {
+    cy.intercept('DELETE', '**/api/libraries/1', {
       statusCode: 204,
       body: {},
     }).as('deleteGame');
