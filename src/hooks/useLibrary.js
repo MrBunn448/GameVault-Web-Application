@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   getLibrary,
   addGameToLibrary,
+  updateGame,
   importSteamLibrary,
   deleteGameFromLibrary,
   clearLibrary,
@@ -14,12 +15,14 @@ const BACKEND_UNREACHABLE_MSG =
  * Custom React hook managing GameVault library state, Promise-based API
  * interactions, and user notifications.
  */
-export function useLibrary() {
-  const [games, setGames] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+export function useLibrary(userId) {
+  const [libraryState, setLibraryState] = useState({
+    loadedUserId: null,
+    games: [],
+    error: null,
+    isConnected: false,
+  });
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState(null);
-  const [isConnected, setIsConnected] = useState(false);
   const [toast, setToast] = useState(null);
 
   const showToast = useCallback((message, type = 'success') => {
@@ -30,63 +33,85 @@ export function useLibrary() {
     setToast(null);
   }, []);
 
-  const loadLibrary = useCallback((showRefreshingState = false) => {
-    if (showRefreshingState) {
-      setIsRefreshing(true);
-    }
-    setError(null);
+  const loadLibrary = useCallback(
+    (showRefreshingState = false) => {
+      if (!userId) {
+        return Promise.resolve();
+      }
+      if (showRefreshingState) {
+        setIsRefreshing(true);
+      }
 
-    return getLibrary()
-      .then((data) => {
-        setGames(data || []);
-        setIsConnected(true);
-      })
-      .catch((err) => {
-        console.error('Error fetching library:', err);
-        setIsConnected(false);
-        setError(err.message || BACKEND_UNREACHABLE_MSG);
-      })
-      .finally(() => {
-        setIsLoading(false);
-        if (showRefreshingState) {
-          setTimeout(() => setIsRefreshing(false), 300);
-        }
-      });
-  }, []);
+      return getLibrary()
+        .then((data) => {
+          setLibraryState({
+            loadedUserId: userId,
+            games: data || [],
+            error: null,
+            isConnected: true,
+          });
+        })
+        .catch((err) => {
+          console.error('Error fetching library:', err);
+          setLibraryState((prev) => ({
+            ...prev,
+            loadedUserId: userId,
+            isConnected: false,
+            error: err.message || BACKEND_UNREACHABLE_MSG,
+          }));
+        })
+        .finally(() => {
+          if (showRefreshingState) {
+            setTimeout(() => setIsRefreshing(false), 300);
+          }
+        });
+    },
+    [userId]
+  );
 
   useEffect(() => {
+    if (!userId) {
+      return undefined;
+    }
+
     let ignore = false;
 
     getLibrary()
       .then((data) => {
         if (!ignore) {
-          setGames(data || []);
-          setIsConnected(true);
+          setLibraryState({
+            loadedUserId: userId,
+            games: data || [],
+            error: null,
+            isConnected: true,
+          });
         }
       })
       .catch((err) => {
         if (!ignore) {
           console.error('Error fetching library:', err);
-          setIsConnected(false);
-          setError(err.message || BACKEND_UNREACHABLE_MSG);
-        }
-      })
-      .finally(() => {
-        if (!ignore) {
-          setIsLoading(false);
+          setLibraryState({
+            loadedUserId: userId,
+            games: [],
+            error: err.message || BACKEND_UNREACHABLE_MSG,
+            isConnected: false,
+          });
         }
       });
 
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [userId]);
 
   const addGame = useCallback(
     (gameData) =>
       addGameToLibrary(gameData).then((created) => {
-        setGames((prev) => [created, ...prev]);
-        setIsConnected(true);
+        setLibraryState((prev) => ({
+          ...prev,
+          games: [created, ...prev.games],
+          isConnected: true,
+        }));
         showToast(`Added "${created.title}" to your library!`, 'success');
         return created;
       }),
@@ -112,7 +137,10 @@ export function useLibrary() {
     (id) =>
       deleteGameFromLibrary(id)
         .then(() => {
-          setGames((prev) => prev.filter((g) => g.id !== id));
+          setLibraryState((prev) => ({
+            ...prev,
+            games: prev.games.filter((g) => g.id !== id),
+          }));
           showToast('Game removed from library', 'info');
           return true;
         })
@@ -123,11 +151,29 @@ export function useLibrary() {
     [showToast]
   );
 
+  const updateGameProgress = useCallback(
+    (id, payload) =>
+      updateGame(id, payload)
+        .then((updated) => {
+          setLibraryState((prev) => ({
+            ...prev,
+            games: prev.games.map((g) => (g.id === id ? updated : g)),
+          }));
+          showToast(`Updated "${updated.title}"`, 'success');
+          return updated;
+        })
+        .catch((err) => {
+          showToast(err.message || 'Failed to update game', 'error');
+          return Promise.reject(err);
+        }),
+    [showToast]
+  );
+
   const clearGames = useCallback(
     () =>
       clearLibrary()
         .then(() => {
-          setGames([]);
+          setLibraryState((prev) => ({ ...prev, games: [] }));
           showToast('All games cleared from database!', 'success');
           return true;
         })
@@ -138,17 +184,21 @@ export function useLibrary() {
     [showToast]
   );
 
+  const hasUser = Boolean(userId);
+  const isLoading = hasUser && libraryState.loadedUserId !== userId;
+
   return {
-    games,
+    games: hasUser && libraryState.loadedUserId === userId ? libraryState.games : [],
     isLoading,
     isRefreshing,
-    error,
-    isConnected,
+    error: hasUser ? libraryState.error : null,
+    isConnected: hasUser ? libraryState.isConnected : false,
     toast,
     showToast,
     clearToast,
     loadLibrary,
     addGame,
+    updateGameProgress,
     importSteam,
     deleteGame,
     clearGames,

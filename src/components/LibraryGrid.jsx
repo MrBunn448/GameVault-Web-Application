@@ -6,6 +6,7 @@ export default function LibraryGrid({
   visibleGames,
   isFiltered,
   onOpenAddModal,
+  onUpdateGame,
   onDeleteGame,
 }) {
   if (isLoading) {
@@ -28,6 +29,7 @@ export default function LibraryGrid({
           <GameCard
             key={game.id}
             game={game}
+            onUpdate={onUpdateGame}
             onDelete={onDeleteGame}
           />
         ))}

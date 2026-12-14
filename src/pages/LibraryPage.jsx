@@ -7,7 +7,7 @@ import Footer from '../components/Footer';
 import { useLibraryContext } from '../context/useLibraryContext';
 
 export default function LibraryPage({ onOpenAddModal }) {
-  const { games, isLoading, error, loadLibrary, deleteGame } = useLibraryContext();
+  const { games, isLoading, error, loadLibrary, updateGameProgress, deleteGame } = useLibraryContext();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -91,6 +91,7 @@ export default function LibraryPage({ onOpenAddModal }) {
         visibleGames={visibleGames}
         isFiltered={isFiltered}
         onOpenAddModal={onOpenAddModal}
+        onUpdateGame={updateGameProgress}
         onDeleteGame={deleteGame}
       />
 

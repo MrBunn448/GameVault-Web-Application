@@ -1,5 +1,20 @@
 describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selectors)', () => {
   beforeEach(() => {
+    cy.intercept('GET', '**/api/auth/me', {
+      statusCode: 200,
+      body: {
+        id: 1,
+        username: 'gio',
+        email: 'gio@example.com',
+        role: 'USER',
+      },
+    }).as('getCurrentUser');
+
+    cy.intercept('GET', '**/api/announcements', {
+      statusCode: 200,
+      body: [],
+    }).as('getAnnouncements');
+
     // Intercept initial library fetch
     cy.intercept('GET', '**/api/libraries', {
       statusCode: 200,
@@ -10,6 +25,7 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
           title: 'Portal 2',
           status: 'COMPLETED',
           playtimeMinutes: 300,
+          personalRating: 9,
           headerImageUrl: null,
         },
         {
@@ -18,6 +34,7 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
           title: 'Terraria',
           status: 'PLAYING',
           playtimeMinutes: 120,
+          personalRating: null,
           headerImageUrl: null,
         },
         {
@@ -26,14 +43,21 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
           title: 'Hollow Knight',
           status: 'BACKLOG',
           playtimeMinutes: 0,
+          personalRating: null,
           headerImageUrl: null,
         },
       ],
     }).as('getLibrary');
+
+    cy.visit('/', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('gamevault_jwt_token', 'fake-cypress-jwt');
+      },
+    });
   });
 
   it('US-10: displays game library list with cards, badges, and stats via data-cy attributes', () => {
-    cy.visit('/');
+    cy.wait('@getCurrentUser');
     cy.wait('@getLibrary');
 
     // Check heading and app title using resilient data-cy attributes
@@ -46,7 +70,8 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
     cy.get('[data-cy="game-card"]').contains('Terraria').should('be.visible');
     cy.get('[data-cy="game-card"]').contains('Hollow Knight').should('be.visible');
 
-    // Verify footer summary count
+    // Verify rating badge and footer summary count
+    cy.get('[data-cy="card-rating-badge"]').should('contain.text', '9/10');
     cy.get('[data-cy="footer-count"]').should('be.visible').and('contain.text', '3 games');
   });
 
@@ -56,7 +81,12 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
       body: [],
     }).as('getEmptyLibrary');
 
-    cy.visit('/');
+    cy.visit('/', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('gamevault_jwt_token', 'fake-cypress-jwt');
+      },
+    });
+    cy.wait('@getCurrentUser');
     cy.wait('@getEmptyLibrary');
 
     cy.get('[data-cy="empty-state"]').should('be.visible');
@@ -73,47 +103,67 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
         title: 'Elden Ring',
         status: 'PLAYING',
         playtimeMinutes: 3600,
+        personalRating: null,
         headerImageUrl: null,
       },
     }).as('addGame');
 
-    cy.visit('/');
+    cy.wait('@getCurrentUser');
     cy.wait('@getLibrary');
 
-    // Click Add Game button via dedicated test attribute
     cy.get('[data-cy="add-game-btn"]').click();
-
-    // Verify modal is displayed
     cy.get('[data-cy="add-game-modal"]').should('be.visible');
     cy.get('[data-cy="modal-heading"]').should('be.visible');
 
-    // Fill form using decoupled input selectors
     cy.get('[data-cy="game-title-input"]').type('Elden Ring');
     cy.get('[data-cy="game-hours-input"]').type('60');
 
-    // Submit modal form
     cy.get('[data-cy="submit-game-btn"]').click();
     cy.wait('@addGame');
 
-    // Check success toast and new card rendered
     cy.get('[data-cy="toast-notification"]').should('be.visible').and('contain.text', 'Elden Ring');
     cy.get('[data-cy="game-card"]').contains('Elden Ring').should('be.visible');
   });
 
-  it('filters games by status and searches by title', () => {
-    cy.visit('/');
+  it('US-13: updates game status in place directly from a library card', () => {
+    cy.intercept('PATCH', '**/api/libraries/2', {
+      statusCode: 200,
+      body: {
+        id: 2,
+        steamAppId: 105600,
+        title: 'Terraria',
+        status: 'COMPLETED',
+        playtimeMinutes: 120,
+        personalRating: null,
+        headerImageUrl: null,
+      },
+    }).as('patchCardStatus');
+
+    cy.wait('@getCurrentUser');
     cy.wait('@getLibrary');
 
-    // Filter by "Playing" via data-cy
+    cy.get('[data-cy="game-card"]').filter(':contains("Terraria")').within(() => {
+      cy.get('[data-cy="card-status-select"]').select('COMPLETED');
+    });
+
+    cy.wait('@patchCardStatus');
+    cy.get('[data-cy="game-card"]')
+      .filter(':contains("Terraria")')
+      .find('[data-cy="game-status-badge"]')
+      .should('contain.text', 'Completed');
+  });
+
+  it('filters games by status and searches by title', () => {
+    cy.wait('@getCurrentUser');
+    cy.wait('@getLibrary');
+
     cy.get('[data-cy="filter-playing"]').click();
     cy.get('[data-cy="game-card"]').should('have.length', 1);
     cy.get('[data-cy="game-card"]').contains('Terraria').should('be.visible');
 
-    // Switch back to "All" via data-cy
     cy.get('[data-cy="filter-all"]').click();
     cy.get('[data-cy="game-card"]').should('have.length', 3);
 
-    // Search for "Portal" via data-cy
     cy.get('[data-cy="search-input"]').type('Portal');
     cy.get('[data-cy="game-card"]').should('have.length', 1);
     cy.get('[data-cy="game-card"]').contains('Portal 2').should('be.visible');
@@ -125,10 +175,9 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
       body: {},
     }).as('deleteGame');
 
-    cy.visit('/');
+    cy.wait('@getCurrentUser');
     cy.wait('@getLibrary');
 
-    // Find Portal 2 card and click its delete button via data-cy
     cy.get('[data-cy="game-card"]').filter(':contains("Portal 2")').within(() => {
       cy.get('[data-cy="delete-game-btn"]').click();
       cy.get('[data-cy="confirm-delete-btn"]').click();
@@ -136,7 +185,6 @@ describe('GameVault Library E2E Tests (Cypress Best Practices - data-cy selector
 
     cy.wait('@deleteGame');
 
-    // Toast notification and card removal
     cy.get('[data-cy="toast-notification"]').should('be.visible').and('contain.text', 'removed');
     cy.get('[data-cy="game-card"]').contains('Portal 2').should('not.exist');
   });

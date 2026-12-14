@@ -11,10 +11,17 @@ const STATUS_DISPLAY = {
   DROPPED: 'Dropped',
 };
 
+const STATUS_OPTIONS = [
+  { value: 'PLAYING', label: 'Playing' },
+  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'BACKLOG', label: 'Backlog' },
+  { value: 'DROPPED', label: 'Dropped' },
+];
+
 export default function GameDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { games, deleteGame } = useLibraryContext();
+  const { games, updateGameProgress, deleteGame } = useLibraryContext();
 
   const [requestState, setRequestState] = useState({
     loadedId: null,
@@ -22,6 +29,7 @@ export default function GameDetailPage() {
     error: null,
   });
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -58,6 +66,19 @@ export default function GameDetailPage() {
         navigate('/');
       }
     });
+  };
+
+  const handleProgressUpdate = (payload) => {
+    if (!game) return;
+    setIsUpdating(true);
+    updateGameProgress(game.id, payload)
+      .then((updated) => {
+        setRequestState({ loadedId: id, game: updated, error: null });
+      })
+      .catch(() => {})
+      .finally(() => {
+        setIsUpdating(false);
+      });
   };
 
   const rawStatus = (game?.status || 'BACKLOG').toUpperCase();
@@ -199,14 +220,26 @@ export default function GameDetailPage() {
               </div>
 
               <div className="rounded-[6px] border border-[#e5e5e5] bg-[#fafafa] p-4">
-                <span className="text-[12px] font-medium text-[#717171]">
-                  Current Status
-                </span>
-                <p className="mt-1 text-[22px] font-semibold text-[#242424]">
-                  {displayStatus}
-                </p>
-                <span className="text-[12px] text-[#717171]">
-                  Library category
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-medium text-[#717171]">
+                    Current Status
+                  </span>
+                  <select
+                    data-cy="detail-status-select"
+                    value={rawStatus}
+                    disabled={isUpdating}
+                    onChange={(e) => handleProgressUpdate({ status: e.target.value })}
+                    className="h-9 rounded-[4px] border border-[#d3d3d3] bg-white px-2.5 text-[14px] font-semibold text-[#242424] outline-none focus:border-[#717171] disabled:opacity-50"
+                  >
+                    {STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="mt-1 inline-block text-[12px] text-[#717171]">
+                  Updated in place
                 </span>
               </div>
 
@@ -220,6 +253,54 @@ export default function GameDetailPage() {
                 <span className="text-[12px] text-[#717171]">
                   {game.steamAppId ? `App ID ${game.steamAppId}` : `Record #${game.id}`}
                 </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 border-t border-[#f0f0f0] pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-[#242424]">
+                    Personal Rating (1–10)
+                  </h2>
+                  <p className="text-[12px] text-[#717171]">
+                    {game.personalRating != null
+                      ? `Your current score: ${game.personalRating} / 10`
+                      : 'No personal rating assigned yet.'}
+                  </p>
+                </div>
+                {game.personalRating != null && (
+                  <button
+                    type="button"
+                    data-cy="detail-rating-clear"
+                    disabled={isUpdating}
+                    onClick={() => handleProgressUpdate({ clearRating: true })}
+                    className="text-[12px] font-medium text-[#717171] hover:text-[#dc2626] hover:underline disabled:opacity-50"
+                  >
+                    Clear rating
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Personal rating 1 to 10">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((score) => {
+                  const isSelected = game.personalRating === score;
+                  return (
+                    <button
+                      key={score}
+                      type="button"
+                      data-cy={`detail-rating-btn-${score}`}
+                      disabled={isUpdating}
+                      onClick={() => handleProgressUpdate({ personalRating: score })}
+                      className={`flex h-9 w-9 items-center justify-center rounded-[4px] border text-[13px] font-semibold transition-colors disabled:opacity-50 ${
+                        isSelected
+                          ? 'border-[#242424] bg-[#242424] text-white'
+                          : 'border-[#d3d3d3] bg-white text-[#242424] hover:border-[#242424] hover:bg-[#f5f5f5]'
+                      }`}
+                    >
+                      {score}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

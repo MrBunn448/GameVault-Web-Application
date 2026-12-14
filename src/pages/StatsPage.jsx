@@ -12,6 +12,13 @@ const STATUS_BREAKDOWN = [
   { key: 'DROPPED', label: 'Dropped', barClass: 'bg-rose-500' },
 ];
 
+const RATING_BUCKETS = [
+  { key: 'masterpiece', label: '9–10 (Masterpiece)', barClass: 'bg-emerald-600', test: (r) => r >= 9 },
+  { key: 'great', label: '7–8 (Great)', barClass: 'bg-[#242424]', test: (r) => r >= 7 && r <= 8 },
+  { key: 'average', label: '5–6 (Average)', barClass: 'bg-amber-500', test: (r) => r >= 5 && r <= 6 },
+  { key: 'low', label: '1–4 (Low)', barClass: 'bg-rose-500', test: (r) => r >= 1 && r <= 4 },
+];
+
 export default function StatsPage() {
   const { games, isLoading, error, loadLibrary } = useLibraryContext();
 
@@ -24,6 +31,14 @@ export default function StatsPage() {
     const avgHours = totalGames > 0 ? totalHours / totalGames : 0;
     const steamCount = games.filter((g) => Boolean(g.steamAppId)).length;
     const manualCount = totalGames - steamCount;
+    const completedCount = games.filter((g) => (g.status || '').toUpperCase() === 'COMPLETED').length;
+    const completionRate = totalGames > 0 ? Math.round((completedCount / totalGames) * 100) : 0;
+
+    const ratedGames = games.filter((g) => g.personalRating != null);
+    const avgRating =
+      ratedGames.length > 0
+        ? ratedGames.reduce((sum, g) => sum + g.personalRating, 0) / ratedGames.length
+        : null;
 
     const topPlayed = [...games]
       .sort((a, b) => {
@@ -33,7 +48,22 @@ export default function StatsPage() {
       })
       .slice(0, 5);
 
-    return { totalGames, totalHours, avgHours, steamCount, manualCount, topPlayed };
+    const topRated = [...ratedGames]
+      .sort((a, b) => b.personalRating - a.personalRating)
+      .slice(0, 5);
+
+    return {
+      totalGames,
+      totalHours,
+      avgHours,
+      steamCount,
+      manualCount,
+      completionRate,
+      ratedGames,
+      avgRating,
+      topPlayed,
+      topRated,
+    };
   }, [games]);
 
   return (
@@ -149,41 +179,114 @@ export default function StatsPage() {
             </div>
           </section>
 
-          {/* Top Played Games */}
-          <section className="flex flex-col gap-4 rounded-[6px] border border-[#d3d3d3] bg-white p-6 shadow-xs">
-            <h2 className="text-[17px] font-semibold text-[#242424]">
-              Most Played Games
-            </h2>
-            <ul className="divide-y divide-[#f0f0f0]">
-              {metrics.topPlayed.map((game, index) => {
-                const hours =
-                  game.playtimeMinutes != null
-                    ? game.playtimeMinutes / 60
-                    : (game.hours || 0);
-                return (
-                  <li
-                    key={game.id}
-                    className="flex items-center justify-between gap-4 py-3 first:pt-1 last:pb-1"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#f0f0f0] text-[12px] font-semibold text-[#242424]">
-                        {index + 1}
-                      </span>
-                      <Link
-                        to={`/games/${game.id}`}
-                        className="truncate text-[14px] font-medium text-[#242424] hover:underline"
-                      >
-                        {game.title}
-                      </Link>
+          {/* Top Played & Ratings Analytics (UC-11) */}
+          <div className="flex flex-col gap-6">
+            <section className="flex flex-col gap-4 rounded-[6px] border border-[#d3d3d3] bg-white p-6 shadow-xs">
+              <h2 className="text-[17px] font-semibold text-[#242424]">
+                Personal Ratings &amp; Completion
+              </h2>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-[6px] border border-[#e5e5e5] bg-[#fafafa] p-3">
+                  <span className="text-[11px] font-medium text-[#717171]">Average Score</span>
+                  <p data-cy="stats-avg-rating" className="mt-1 text-[20px] font-semibold text-[#242424]">
+                    {metrics.avgRating != null ? `${metrics.avgRating.toFixed(1)}/10` : '—'}
+                  </p>
+                </div>
+                <div className="rounded-[6px] border border-[#e5e5e5] bg-[#fafafa] p-3">
+                  <span className="text-[11px] font-medium text-[#717171]">Rated Games</span>
+                  <p className="mt-1 text-[20px] font-semibold text-[#242424]">
+                    {metrics.ratedGames.length} / {metrics.totalGames}
+                  </p>
+                </div>
+                <div className="rounded-[6px] border border-[#e5e5e5] bg-[#fafafa] p-3">
+                  <span className="text-[11px] font-medium text-[#717171]">Completion Rate</span>
+                  <p data-cy="stats-completion-rate" className="mt-1 text-[20px] font-semibold text-[#242424]">
+                    {metrics.completionRate}%
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 pt-1">
+                {RATING_BUCKETS.map(({ key, label, barClass, test }) => {
+                  const count = metrics.ratedGames.filter((g) => test(g.personalRating)).length;
+                  const pct =
+                    metrics.ratedGames.length > 0
+                      ? Math.round((count / metrics.ratedGames.length) * 100)
+                      : 0;
+                  return (
+                    <div key={key} className="flex flex-col gap-1">
+                      <div className="flex justify-between text-[12px]">
+                        <span className="font-medium text-[#242424]">{label}</span>
+                        <span className="text-[#717171]">
+                          {count} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#f0f0f0]">
+                        <div className={`h-full rounded-full ${barClass}`} style={{ width: `${pct}%` }} />
+                      </div>
                     </div>
-                    <span className="shrink-0 text-[13px] text-[#717171]">
-                      {hours.toFixed(1)} hrs
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+                  );
+                })}
+              </div>
+
+              {metrics.topRated.length > 0 && (
+                <div className="border-t border-[#f0f0f0] pt-3">
+                  <h3 className="text-[13px] font-medium text-[#717171]">Highest Rated Games</h3>
+                  <ul className="mt-2 divide-y divide-[#f0f0f0]">
+                    {metrics.topRated.map((game) => (
+                      <li key={game.id} className="flex items-center justify-between gap-4 py-2">
+                        <Link
+                          to={`/games/${game.id}`}
+                          className="truncate text-[13px] font-medium text-[#242424] hover:underline"
+                        >
+                          {game.title}
+                        </Link>
+                        <span className="shrink-0 text-[12px] font-semibold text-[#242424]">
+                          ★ {game.personalRating}/10
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+
+            <section className="flex flex-col gap-4 rounded-[6px] border border-[#d3d3d3] bg-white p-6 shadow-xs">
+              <h2 className="text-[17px] font-semibold text-[#242424]">
+                Most Played Games
+              </h2>
+              <ul className="divide-y divide-[#f0f0f0]">
+                {metrics.topPlayed.map((game, index) => {
+                  const hours =
+                    game.playtimeMinutes != null
+                      ? game.playtimeMinutes / 60
+                      : (game.hours || 0);
+                  return (
+                    <li
+                      key={game.id}
+                      className="flex items-center justify-between gap-4 py-3 first:pt-1 last:pb-1"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#f0f0f0] text-[12px] font-semibold text-[#242424]">
+                          {index + 1}
+                        </span>
+                        <Link
+                          to={`/games/${game.id}`}
+                          className="truncate text-[14px] font-medium text-[#242424] hover:underline"
+                        >
+                          {game.title}
+                        </Link>
+                      </div>
+                      <span className="shrink-0 text-[13px] text-[#717171]">
+                        {hours.toFixed(1)} hrs
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </div>
         </div>
       )}
 

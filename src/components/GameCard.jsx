@@ -8,8 +8,16 @@ const STATUS_DISPLAY = {
   DROPPED: 'Dropped',
 };
 
-export default function GameCard({ game, onDelete }) {
+const STATUS_OPTIONS = [
+  { value: 'PLAYING', label: 'Playing' },
+  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'BACKLOG', label: 'Backlog' },
+  { value: 'DROPPED', label: 'Dropped' },
+];
+
+export default function GameCard({ game, onUpdate, onDelete }) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   const rawStatus = (game.status || 'BACKLOG').toUpperCase();
   const isPlaying = rawStatus === 'PLAYING';
@@ -21,6 +29,15 @@ export default function GameCard({ game, onDelete }) {
       : (game.hours || 0);
 
   const source = game.steamAppId ? 'Steam' : 'Manual';
+
+  const handleStatusChange = (e) => {
+    const nextStatus = e.target.value;
+    if (!onUpdate || nextStatus === rawStatus) return;
+    setIsUpdating(true);
+    onUpdate(game.id, { status: nextStatus })
+      .catch(() => {})
+      .finally(() => setIsUpdating(false));
+  };
 
   return (
     <article
@@ -64,6 +81,16 @@ export default function GameCard({ game, onDelete }) {
           {displayStatus}
         </span>
 
+        {/* Personal Rating Badge */}
+        {game.personalRating != null && (
+          <span
+            data-cy="card-rating-badge"
+            className="absolute bottom-3 left-3 rounded-[4px] bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-amber-300 backdrop-blur-xs"
+          >
+            ★ {game.personalRating}/10
+          </span>
+        )}
+
         {/* Steam / ID Tag */}
         <span className="absolute right-3 top-3 rounded-[3px] bg-black/60 px-1.5 py-0.5 text-[10px] font-mono text-white backdrop-blur-xs">
           {game.steamAppId ? `Steam #${game.steamAppId}` : `#${game.id}`}
@@ -72,19 +99,40 @@ export default function GameCard({ game, onDelete }) {
 
       {/* Card Body */}
       <div className="flex flex-1 flex-col justify-between gap-4 p-4">
-        <h2
-          data-cy="game-title"
-          className="text-[17px] font-semibold leading-snug text-[#242424] line-clamp-2"
-          title={game.title}
-        >
-          <Link
-            to={`/games/${game.id}`}
-            data-cy="game-detail-link"
-            className="hover:underline"
+        <div className="flex flex-col gap-2">
+          <h2
+            data-cy="game-title"
+            className="text-[17px] font-semibold leading-snug text-[#242424] line-clamp-2"
+            title={game.title}
           >
-            {game.title}
-          </Link>
-        </h2>
+            <Link
+              to={`/games/${game.id}`}
+              data-cy="game-detail-link"
+              className="hover:underline"
+            >
+              {game.title}
+            </Link>
+          </h2>
+
+          {onUpdate && (
+            <label className="flex items-center gap-2 text-[12px] text-[#717171]">
+              <span className="sr-only">Change status for {game.title}</span>
+              <select
+                data-cy="card-status-select"
+                value={rawStatus}
+                disabled={isUpdating}
+                onChange={handleStatusChange}
+                className="h-7 rounded-[4px] border border-[#d3d3d3] bg-[#fafafa] px-2 text-[12px] font-medium text-[#242424] outline-none focus:border-[#717171] disabled:opacity-50"
+              >
+                {STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
 
         {/* Card Footer / Metadata */}
         <div className="flex items-center justify-between gap-3 border-t border-[#f0f0f0] pt-3 text-[12px]">
