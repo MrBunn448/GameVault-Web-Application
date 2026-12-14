@@ -35,9 +35,7 @@ function AppShell() {
     clearGames,
   } = useLibraryContext();
   const {
-    announcements,
     latestLiveAnnouncement,
-    isWsConnected,
     dismissLiveAnnouncement,
   } = useAnnouncements(token, isAuthenticated);
 
@@ -61,9 +59,7 @@ function AppShell() {
 
       {isAuthenticated && (
         <AnnouncementBanner
-          announcements={announcements}
           latestLiveAnnouncement={latestLiveAnnouncement}
-          isWsConnected={isWsConnected}
           onDismissLive={dismissLiveAnnouncement}
         />
       )}

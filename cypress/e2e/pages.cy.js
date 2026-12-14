@@ -88,7 +88,7 @@ describe('GameVault Pages, Auth, Admin & Navigation E2E Tests', () => {
     cy.wait('@getCurrentUser');
     cy.wait('@getLibrary');
 
-    cy.get('[data-cy="latest-announcement-title"]').should('contain.text', 'Welcome');
+    cy.get('[data-cy="announcements-history-panel"]').should('not.exist');
 
     cy.get('[data-cy="nav-stats"]').click();
     cy.url().should('include', '/stats');
