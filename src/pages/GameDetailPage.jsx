@@ -30,6 +30,7 @@ export default function GameDetailPage() {
   });
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [failedImageUrl, setFailedImageUrl] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -87,6 +88,8 @@ export default function GameDetailPage() {
   const playtimeMinutes = game?.playtimeMinutes ?? 0;
   const hours =
     game?.playtimeMinutes != null ? game.playtimeMinutes / 60 : (game?.hours || 0);
+  const showHeaderImage =
+    Boolean(game?.headerImageUrl) && game.headerImageUrl !== failedImageUrl;
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-5 py-8 sm:px-8 lg:px-16">
@@ -129,11 +132,12 @@ export default function GameDetailPage() {
           className="overflow-hidden rounded-[6px] border border-[#d3d3d3] bg-white shadow-xs"
         >
           <div className="relative flex h-[240px] w-full items-center justify-center bg-[#e8e8e8] sm:h-[300px]">
-            {game.headerImageUrl ? (
+            {showHeaderImage ? (
               <img
                 src={game.headerImageUrl}
-                alt={game.title}
+                alt=""
                 className="h-full w-full object-cover"
+                onError={() => setFailedImageUrl(game.headerImageUrl)}
               />
             ) : (
               <div className="flex flex-col items-center justify-center gap-2 text-[#717171]">
